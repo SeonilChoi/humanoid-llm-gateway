@@ -1,1 +1,1 @@
-# humanoid-mcp
+# humanoid-llm-gateway
