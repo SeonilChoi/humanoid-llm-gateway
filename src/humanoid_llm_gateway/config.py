@@ -66,6 +66,7 @@ def _lines(base: Path, rel: str | None) -> tuple[str, ...]:
 class Settings:
     robot_name: str
     robot_kind: str
+    robot_link: dict
     limits: Limits
     model_id: str
     max_motion_time: float
@@ -93,6 +94,7 @@ def load_settings(path: Path | str = DEFAULT_CONFIG, **overrides: Any) -> Settin
     values: dict[str, Any] = dict(
         robot_name=raw["robot"]["name"],
         robot_kind=raw["robot"].get("kind", "mock"),
+        robot_link=raw["robot"].get("link") or {},
         limits=load_limits(raw["robot"], base),
         model_id=raw["session"]["model_id"],
         max_motion_time=float(t["max_motion_time"]),

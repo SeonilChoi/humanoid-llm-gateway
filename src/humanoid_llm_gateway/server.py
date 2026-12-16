@@ -102,9 +102,14 @@ def build_server(settings: Settings, gateway: Gateway) -> tuple[MCPServer, str]:
 
 def create(config: Path | str = DEFAULT_CONFIG) -> tuple[MCPServer, Gateway]:
     settings = load_settings(config)
-    if settings.robot_kind != "mock":
-        raise SystemExit(f"robot kind '{settings.robot_kind}' is not available in stage 1")
-    robot = MockRobot(settings.mock)
+    if settings.robot_kind == "mock":
+        robot = MockRobot(settings.mock)
+    elif settings.robot_kind == "zenoh":
+        from .robot_zenoh import LinkSettings, ZenohRobot
+
+        robot = ZenohRobot(LinkSettings(**settings.robot_link, scene=settings.mock.get("scene") or {}))
+    else:
+        raise SystemExit(f"unknown robot kind '{settings.robot_kind}'")
     audit = AuditLog(settings.audit_dir, settings.model_id)
     gateway = Gateway(settings, robot, audit)
     gateway.connect()

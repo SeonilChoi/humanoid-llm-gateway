@@ -206,7 +206,8 @@ class Gateway:
             "mode": st.mode.value,
             "policy": st.policy.value,
             "stop_level": st.stop_level.value,
-            "link": Link.OK.value if self.connected else Link.LOCAL_LOST.value,
+            "link": Link.OK.value if self.connected and getattr(self.robot, "link_ok", lambda: True)()
+            else Link.LOCAL_LOST.value,
             "battery_soc": st.battery_soc,
             "active_task": self.active.task_id if self.active else None,
             "scene": self.robot.scene().model_dump(mode="json"),

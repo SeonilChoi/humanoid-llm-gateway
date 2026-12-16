@@ -38,3 +38,18 @@ Run the robot session with only this MCP server enabled, and keep the approval p
 ```
 
 MCP Inspector: `npx @modelcontextprotocol/inspector .venv/Scripts/python.exe -m humanoid_llm_gateway.server`
+
+## Robot over Zenoh (stage 2 on)
+
+Set `robot.kind: zenoh` in `config/gateway.yaml`. The gateway connects to `robot.link.connect`, sends
+joystick-format commands and a heartbeat (10 Hz, from the event loop), and ends tasks from the robot status.
+Only the address changes between the simulated robot and the real one.
+
+Simulated robot without physics (humanoid-sim):
+
+```
+uv pip install -e ../humanoid-sim/source/humanoid_sim_link
+.venv/Scripts/humanoid-sim-robot --backend kinematic --listen tcp/127.0.0.1:7447
+```
+
+`tests/test_zenoh_sim.py` runs the gateway against it (skipped when humanoid_sim_link is not installed).

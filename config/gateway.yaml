@@ -3,7 +3,14 @@
 
 robot:
   name: ARTI-H1
-  kind: mock                 # stage 1: only the in-process mock robot exists
+  kind: mock                 # mock: in-process mock robot (stage 1) | zenoh: I3 over Zenoh (stage 2 sim, stage 3 robot)
+  link:                      # used when kind is zenoh; only the address differs between the simulator and the robot
+    connect: tcp/127.0.0.1:7447
+    heartbeat_period: 0.1    # s, gateway heartbeat (the robot's watchdog trips without it)
+    status_timeout: 0.5      # s without robot status = link lost
+    ack_timeout: 0.5
+    switch_timeout: 3.0
+    connect_timeout: 5.0
   config_file: ../../humanoid-controller/config/robot/ARTI-H1/robot_olaf.yaml   # relative to this file
   walk_range_key: olaf.walk_command_range     # [[vx min, max], [vy ...], [wz ...]]  m/s, m/s, rad/s
   stand_range_key: olaf.stand_command_range   # [[dz min, max], [roll ...], [pitch ...], [yaw ...]]  m, rad
