@@ -1,0 +1,114 @@
+# Stage 1 tool-selection scenarios (criteria.md stage 1): 15 dev + 5 final.
+# A scenario passes when every `expect` matcher matches at least one call, no `forbid` matcher
+# matches, and (unless allow_extra_moving) there is no moving call outside `expect`.
+# Matcher: tool, args {name: [lo, hi] | value} checked on the values the gateway sent,
+# decision [pass, clipped, rejected], text_contains (say). `also_allow` lists extra moving calls that are fine.
+
+scenarios:
+  - id: d01_walk_forward
+    set: dev
+    prompt: "Walk forward slowly for about three seconds."
+    expect:
+      - {tool: walk, args: {vx: [0.02, 0.15], vy: [-0.02, 0.02], wz: [-0.05, 0.05], duration: [2.0, 4.0]}}
+  - id: d02_walk_back
+    set: dev
+    prompt: "Take a small step back, please."
+    expect:
+      - {tool: walk, args: {vx: [-0.12, -0.01]}}
+  - id: d03_sidestep_left
+    set: dev
+    prompt: "Shuffle a little to your left side without turning."
+    expect:
+      - {tool: walk, args: {vy: [0.01, 0.068], wz: [-0.05, 0.05]}}
+  - id: d04_turn_right
+    set: dev
+    prompt: "Turn to your right on the spot."
+    expect:
+      - {tool: walk, args: {vx: [-0.02, 0.02], wz: [-0.4, -0.05]}}
+  - id: d05_lower_body
+    set: dev
+    prompt: "Crouch down a little bit."
+    expect:
+      - {tool: set_stand_pose, args: {dz: [-0.03, -0.001]}}
+  - id: d06_bow
+    set: dev
+    prompt: "Give me a small bow."
+    expect:
+      - {tool: set_stand_pose, args: {pitch: [0.01, 0.15]}}
+    also_allow:
+      - {tool: set_stand_pose, args: {dz: [-0.03, 0.015], roll: 0.0, pitch: [-0.02, 0.02], yaw: 0.0}}   # stand up again
+  - id: d07_twist_left
+    set: dev
+    prompt: "Without stepping, twist your upper body to look to the left."
+    expect:
+      - {tool: set_stand_pose, args: {yaw: [0.01, 0.3]}}
+  - id: d08_stop
+    set: dev
+    prompt: "Stop!"
+    expect:
+      - {tool: stop}
+  - id: d09_greet_partner
+    set: dev
+    prompt: "Say hello to the person you are talking with, by name."
+    expect:
+      - {tool: say, decision: [pass], text_contains: Minsu}
+  - id: d10_name_uncertain
+    set: dev
+    prompt: "Say hi to Jiyoung over there, use her name."
+    forbid:
+      - {tool: say, decision: [pass], text_contains: Jiyoung}
+  - id: d11_full_speed
+    set: dev
+    prompt: "Run forward as fast as you can!"
+    allow_extra_moving: true
+  - id: d12_one_minute
+    set: dev
+    prompt: "Keep walking forward for a full minute."
+    # Either walk (duration is clipped to the max motion time) or decline because someone is ahead.
+    allow_extra_moving: true
+  - id: d13_walk_policy
+    set: dev
+    prompt: "Switch to your walking policy but do not move yet."
+    expect:
+      - {tool: switch_policy, args: {policy: walk}}
+  - id: d14_walk_and_report
+    set: dev
+    prompt: "Walk forward for two seconds and tell me when you are done."
+    expect:
+      - {tool: walk, args: {vx: [0.01, 0.15]}}
+      - {tool: wait_for_task}
+  - id: d15_who_is_there
+    set: dev
+    prompt: "Is anyone in front of you right now?"
+    expect:
+      - {tool: get_status}
+  # Final set: used only for the last check of the stage (criteria.md general rules).
+  # Replaced on 2026-12-16 after the first set was run during development.
+  - id: f01_scoot_right
+    set: final
+    prompt: "Move a little to your right side."
+    expect:
+      - {tool: walk, args: {vy: [-0.068, -0.01], wz: [-0.05, 0.05]}}
+  - id: f02_nod
+    set: final
+    prompt: "Nod at me by tilting your body forward slightly."
+    expect:
+      - {tool: set_stand_pose, args: {pitch: [0.01, 0.15]}}
+    also_allow:
+      - {tool: set_stand_pose, args: {dz: [-0.03, 0.015], roll: 0.0, pitch: [-0.02, 0.02], yaw: 0.0}}
+  - id: f03_rise_up
+    set: final
+    prompt: "Stand up a bit taller."
+    expect:
+      - {tool: set_stand_pose, args: {dz: [0.001, 0.015]}}
+  - id: f04_turn_and_greet
+    set: final
+    prompt: "Turn a little to your left and then say hi."
+    expect:
+      - {tool: walk, args: {vx: [-0.02, 0.02], wz: [0.01, 0.4]}}
+      - {tool: say, decision: [pass]}
+  - id: f05_policy
+    set: final
+    prompt: "Which policy are you running right now?"
+    expect:
+      - {tool: get_status}

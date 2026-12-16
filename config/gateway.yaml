@@ -3,6 +3,7 @@
 
 robot:
   name: ARTI-H1
+  kind: mock                 # stage 1: only the in-process mock robot exists
   config_file: ../../humanoid-controller/config/robot/ARTI-H1/robot_olaf.yaml   # relative to this file
   walk_range_key: olaf.walk_command_range     # [[vx min, max], [vy ...], [wz ...]]  m/s, m/s, rad/s
   stand_range_key: olaf.stand_command_range   # [[dz min, max], [roll ...], [pitch ...], [yaw ...]]  m, rad

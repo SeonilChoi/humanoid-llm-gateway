@@ -102,6 +102,8 @@ def build_server(settings: Settings, gateway: Gateway) -> tuple[MCPServer, str]:
 
 def create(config: Path | str = DEFAULT_CONFIG) -> tuple[MCPServer, Gateway]:
     settings = load_settings(config)
+    if settings.robot_kind != "mock":
+        raise SystemExit(f"robot kind '{settings.robot_kind}' is not available in stage 1")
     robot = MockRobot(settings.mock)
     audit = AuditLog(settings.audit_dir, settings.model_id)
     gateway = Gateway(settings, robot, audit)

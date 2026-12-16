@@ -175,8 +175,11 @@ class Gateway:
     async def wait_for_task(self, task_id: str, timeout: Optional[float] = None) -> dict:
         wait = self.s.max_wait if timeout is None else max(0.0, min(float(timeout), self.s.max_wait))
         task = self.tasks.get(task_id)
+        args = {"task_id": task_id, "timeout": timeout}
         if task is None:
+            self._log("wait_for_task", self._rid(), task_id, args, {"timeout": wait}, "unknown", "")
             return {"task_id": task_id, "status": "unknown"}
+        self._log("wait_for_task", self._rid(), task_id, args, {"timeout": wait}, "pass", "")
         try:
             await asyncio.wait_for(task.done.wait(), wait)
         except asyncio.TimeoutError:
@@ -196,6 +199,7 @@ class Gateway:
         return {"task_id": task_id, "cancel": result.value}
 
     def get_status(self) -> dict:
+        self._log("get_status", self._rid(), None, {}, None, "pass", "", input_tags=["robot_status", "scene_summary"])
         st = self.robot.status()
         return {
             "robot": self.s.robot_name,

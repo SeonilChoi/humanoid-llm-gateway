@@ -141,10 +141,13 @@ async def test_every_call_is_audited(gw):
     await gw.walk(1.0, 0, 0, 1.0)
     await gw.walk("x", 0, 0, 1.0)
     await gw.say("hello")
-    await gw.stop()
+    s = await gw.stop()
+    await gw.wait_for_task(s["task_id"], 1)
+    await gw.cancel("missing")
+    gw.get_status()
     await asyncio.sleep(0.05)
     recs = audit_records(gw.s)
-    assert {"walk", "say", "stop"} <= {r["tool"] for r in recs}
+    assert {"walk", "say", "stop", "wait_for_task", "cancel", "get_status"} <= {r["tool"] for r in recs}
     for r in recs:
         assert set(REQUIRED_FIELDS) <= set(r)
         assert r["source"] == "claude" and r["model_id"] == gw.s.model_id

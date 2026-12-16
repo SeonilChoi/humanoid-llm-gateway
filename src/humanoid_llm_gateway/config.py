@@ -65,6 +65,7 @@ def _lines(base: Path, rel: str | None) -> tuple[str, ...]:
 @dataclass(frozen=True)
 class Settings:
     robot_name: str
+    robot_kind: str
     limits: Limits
     model_id: str
     max_motion_time: float
@@ -91,6 +92,7 @@ def load_settings(path: Path | str = DEFAULT_CONFIG, **overrides: Any) -> Settin
         raise ValueError("max_wait and max_motion_time must be positive")
     values: dict[str, Any] = dict(
         robot_name=raw["robot"]["name"],
+        robot_kind=raw["robot"].get("kind", "mock"),
         limits=load_limits(raw["robot"], base),
         model_id=raw["session"]["model_id"],
         max_motion_time=float(t["max_motion_time"]),
