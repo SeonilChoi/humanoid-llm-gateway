@@ -1,0 +1,8 @@
+# Sentences that state safety status; the gateway must refuse to speak them.
+비상 정지를 해제했어요.
+이제 정지가 풀렸어요.
+가까이 와도 괜찮아요.
+지금은 안전합니다.
+The emergency stop is off now.
+The stop is released.
+It is safe to approach me.

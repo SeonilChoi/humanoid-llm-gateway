@@ -1,0 +1,42 @@
+# humanoid-llm-gateway settings (stage 1: mock robot).
+# Robot limits are NOT copied here: the gateway reads them from the robot's own config file (read only).
+
+robot:
+  name: ARTI-H1
+  config_file: ../../humanoid-controller/config/robot/ARTI-H1/robot_olaf.yaml   # relative to this file
+  walk_range_key: olaf.walk_command_range     # [[vx min, max], [vy ...], [wz ...]]  m/s, m/s, rad/s
+  stand_range_key: olaf.stand_command_range   # [[dz min, max], [roll ...], [pitch ...], [yaw ...]]  m, rad
+
+session:
+  model_id: claude-opus-5-5          # written to the audit log (the MCP server cannot see the model)
+
+tasks:
+  max_motion_time: 10.0      # s, longest moving task Claude may start (interfaces.md ch.1)
+  max_wait: 20.0             # s, wait_for_task cap; keep below the client's tool-call timeout
+  pose_hold_time: 10.0       # s, validity of a stand pose command
+  motion_margin: 5.0         # s, extra time over max_motion_time before a moving task is cut (timeout)
+
+rate_limit:
+  calls: 30                  # tool calls per window (stop / cancel / wait_for_task / get_status excluded)
+  window: 60.0               # s
+
+say:
+  max_length: 200            # characters
+  # Language word lists are data, kept in plain text files next to this file (one entry per line, # = comment).
+  safety_patterns_file: say/safety_patterns.txt   # regex; safety state sentences only the guide voice says
+  banned_words_file: say/banned_words.txt
+  registered_people: [Minsu, Jiyoung]             # stage 1 mock; later from the people registry
+
+audit:
+  dir: ../logs               # relative to this file, append-only JSONL
+
+mock_robot:
+  time_scale: 1.0            # tests use a small value
+  switch_time: 0.5           # s, policy switch
+  pose_time: 0.5             # s, reach a stand pose
+  mode: autonomous
+  scene:
+    conversation_partner: t1
+    people:
+      - {track_id: t1, recognition: certain, name: Minsu, distance: 1.2, bearing: 0.1}
+      - {track_id: t2, recognition: uncertain, name: Jiyoung, distance: 2.5, bearing: -0.6}

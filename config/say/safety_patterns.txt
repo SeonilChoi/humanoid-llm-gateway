@@ -1,0 +1,8 @@
+# Safety state sentences (stop, release, approach allowed). Only the behavior manager's guide voice says these.
+비상\s*정지
+정지(가|를|는)?\s*(해제|풀)
+(가까이|다가)\s*와도\s*(돼|된다|괜찮)
+안전(합니다|해요|하다)
+(?i)emergency\s+stop
+(?i)(stop|e-?stop)\s+(is\s+)?(released|cleared)
+(?i)safe\s+to\s+(approach|come\s+close)

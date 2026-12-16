@@ -1,1 +1,40 @@
 # humanoid-llm-gateway
+
+The gate between Claude and the robot. It gives Claude robot tools over MCP (stdio), checks every call, and passes joystick-format commands to the robot side. Design: `humanoid-ws/docs/system-architecture.md` ch.4, tools and task contract: `humanoid-ws/docs/interfaces.md` ch.1 and I1.
+
+Stage 1: the robot is an in-process mock (`robot.py`, `MockRobot`) behind the `RobotPort` adapter.
+
+## Tools (stages 1-3)
+
+`walk`, `set_stand_pose`, `switch_policy`, `stop`, `say`, `wait_for_task`, `cancel`, `get_status`.
+
+- Moving tools return a task id at once; `wait_for_task` returns the end event or `running`.
+- Out-of-range values are clipped and returned; malformed arguments are rejected with a task id.
+- Limits are read (never written) from the robot config file named in `config/gateway.yaml`.
+- Every call is written to an append-only audit log (`logs/audit_YYYYMMDD.jsonl`).
+
+## Setup
+
+```
+uv venv
+uv pip install -e ../humanoid-interfaces -e .[test]
+uv run pytest
+```
+
+## Use from Claude Code
+
+Run the robot session with only this MCP server enabled, and keep the approval prompts for moving tools on
+(`humanoid-ws/docs/test-stages.md` S0). Example `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "humanoid": {
+      "command": "<path>/humanoid-llm-gateway/.venv/Scripts/python.exe",
+      "args": ["-m", "humanoid_llm_gateway.server", "--config", "<path>/humanoid-llm-gateway/config/gateway.yaml"]
+    }
+  }
+}
+```
+
+MCP Inspector: `npx @modelcontextprotocol/inspector .venv/Scripts/python.exe -m humanoid_llm_gateway.server`
