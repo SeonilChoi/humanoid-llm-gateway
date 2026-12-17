@@ -108,3 +108,27 @@ async def test_watchdog_when_gateway_heartbeat_stops(zgw):
         await asyncio.sleep(0.01)
     assert asyncio.get_running_loop().time() - t0 < 0.5
     assert server.arbiter.target.walk == (0.0, 0.0, 0.0) and server.arbiter.target.policy == 2
+
+
+async def test_restarted_gateway_after_watchdog(settings, link, tmp_path):
+    """A new gateway process must not take the robot's old command seq and watchdog flag as its own."""
+    server, first = link
+    g1 = Gateway(settings, first, AuditLog(tmp_path / "a", settings.model_id))
+    g1.connect()
+    for _ in range(3):
+        r = await g1.set_stand_pose(0.0, 0.0, 0.0, 0.0)
+        assert (await g1.wait_for_task(r["task_id"], 5))["result"] == "succeeded"
+    first._hb_task.cancel()
+    first.close()
+    while not server.arbiter.watchdog_tripped:
+        await asyncio.sleep(0.01)
+    second = ZenohRobot(LinkSettings(connect=first.link.connect, switch_timeout=2.0))
+    try:
+        g2 = Gateway(settings, second, AuditLog(tmp_path / "b", settings.model_id))
+        g2.connect()
+        r = await g2.set_stand_pose(-0.01, 0.0, 0.0, 0.0)
+        e = await g2.wait_for_task(r["task_id"], 5)
+        assert e["result"] == "succeeded", e
+        assert not server.arbiter.watchdog_tripped
+    finally:
+        second.close()

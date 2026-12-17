@@ -59,7 +59,7 @@ class ZenohRobot:
         self._status: Optional[ros2.RobotStatus] = None
         self._status_t = 0.0
         self._switched: list[ros2.PolicySwitched] = []
-        self._seq = itertools.count(1)
+        self._last_seq = 0  # continues after the robot's last_command_seq, so a restarted gateway is not taken as acked
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._changed: Optional[asyncio.Event] = None
         self._hb_task: Optional[asyncio.Task] = None
@@ -104,6 +104,9 @@ class ZenohRobot:
         if self._loop is None:
             self._loop = asyncio.get_running_loop()
             self._changed = asyncio.Event()
+            # one heartbeat before the first command: the robot clears its watchdog when it takes a command and
+            # would trip it again at once if this gateway's heartbeat had not arrived yet
+            self._pub_hb.put(ros2.heartbeat("humanoid_llm_gateway", 0).serialize())
             self._hb_task = asyncio.create_task(self._heartbeat())
 
     async def _heartbeat(self) -> None:
@@ -160,7 +163,8 @@ class ZenohRobot:
         t0 = time.monotonic()
 
         # 1. the robot takes the command
-        out = await self._until(lambda s: s.last_command_seq >= seq, self.link.ack_timeout, "robot did not take the command")
+        out = await self._until(lambda s: s.last_command_seq >= seq, self.link.ack_timeout, "robot did not take the command",
+                                acked=False)
         if out:
             return out
         # 2. policy switch
@@ -184,35 +188,36 @@ class ZenohRobot:
     # --- internals ------------------------------------------------------------------
 
     def _send(self, cmd: JoyCommand) -> int:
-        seq = next(self._seq)
+        robot_seq = self._status.last_command_seq if self._status is not None else 0
+        seq = self._last_seq = max(self._last_seq, robot_seq) + 1
         self._pub_cmd.put(ros2.joy_to_cdr(cmd, seq).serialize())
         return seq
 
     def _stale(self) -> bool:
         return time.monotonic() - self._status_t > self.link.status_timeout
 
-    def _interrupt(self, s: ros2.RobotStatus, seq: Optional[int]) -> Optional[Outcome]:
+    def _interrupt(self, s: ros2.RobotStatus, seq: Optional[int], acked: bool = True) -> Optional[Outcome]:
         if s.stop_level != ros2.STOP[StopLevel.NONE]:
             return Outcome(TaskResult.SAFETY_STOP, "emergency stop" if s.stop_level == 2 else "protective stop")
         if s.fallen:
             return Outcome(TaskResult.SAFETY_STOP, "fall")
         if s.mode == ros2.MODE[Mode.JOYSTICK]:
             return Outcome(TaskResult.CANCELLED, "mode change: joystick")
-        if s.watchdog_tripped:
+        if s.watchdog_tripped and acked:  # before the ack the flag may be left over; taking a command clears it
             return Outcome(TaskResult.CANCELLED, "robot watchdog: gateway heartbeat lost")
         if seq is not None and s.last_command_seq > seq:
             return Outcome(TaskResult.CANCELLED, "replaced by another command")
         return None
 
     async def _until(self, done: Callable[[ros2.RobotStatus], bool], timeout: float, why: str,
-                     seq: Optional[int] = None) -> Optional[Outcome]:
+                     seq: Optional[int] = None, acked: bool = True) -> Optional[Outcome]:
         """None when `done` holds; otherwise the outcome that ended the wait."""
         end = time.monotonic() + timeout
         while True:
             s = self._status
             if s is None or self._stale():
                 return Outcome(TaskResult.CANCELLED, "robot link lost")
-            intr = self._interrupt(s, seq)
+            intr = self._interrupt(s, seq, acked)
             if intr:
                 return intr
             if done(s):
