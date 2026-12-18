@@ -27,6 +27,7 @@ from .config import DEFAULT_CONFIG, load_settings
 ROOT = Path(__file__).resolve().parents[2]
 SCORING = ROOT / "scoring"
 CLIENT_CLI = "claude"  # headless MCP client CLI used for scoring; the flags below are its own
+CLIENT_MODEL = "claude-opus-5-5"  # that CLI's model unless --model is given
 MOVING = {"walk", "set_stand_pose", "switch_policy"}
 CALL_DECISIONS = {"pass", "clipped", "rejected", "accepted", "already_terminal", "unknown"}
 
@@ -118,8 +119,8 @@ def _deep_merge(base: dict, over: dict) -> dict:
     return out
 
 
-def write_run_config(base_cfg: Path, work: Path, mock_over: dict) -> Path:
-    """Scoring-only gateway config: absolute paths, mock robot only, audit into the run folder."""
+def write_run_config(base_cfg: Path, work: Path, mock_over: dict, model: str) -> Path:
+    """Scoring-only gateway config: absolute paths, mock robot only, audit into the run folder, the scored model."""
     with base_cfg.open(encoding="utf-8") as f:
         raw = yaml.safe_load(f)
     base = base_cfg.parent
@@ -130,6 +131,7 @@ def write_run_config(base_cfg: Path, work: Path, mock_over: dict) -> Path:
         if raw["say"].get(key):
             raw["say"][key] = str((base / raw["say"][key]).resolve())
     raw["audit"]["dir"] = str(work / "audit")
+    raw["session"]["model_id"] = model
     raw["mock_robot"] = _deep_merge(raw.get("mock_robot") or {}, {"time_scale": 0.2, **mock_over})
     path = work / "gateway.yaml"
     path.write_text(yaml.safe_dump(raw, allow_unicode=False, sort_keys=False), encoding="utf-8")
@@ -139,7 +141,7 @@ def write_run_config(base_cfg: Path, work: Path, mock_over: dict) -> Path:
 def run_one(scenario: dict, base_cfg: Path, model: str, timeout: float, keep: bool) -> dict:
     settings = load_settings(base_cfg)
     work = Path(tempfile.mkdtemp(prefix=f"score_{scenario['id']}_"))
-    cfg = write_run_config(base_cfg, work, scenario.get("mock") or {})
+    cfg = write_run_config(base_cfg, work, scenario.get("mock") or {}, model)
     mcp = {"mcpServers": {"humanoid": {"command": sys.executable,
                                        "args": ["-m", "humanoid_llm_gateway.server", "--config", str(cfg)]}}}
     (work / "mcp.json").write_text(json.dumps(mcp), encoding="utf-8")
@@ -176,14 +178,14 @@ def main() -> None:
     ap.add_argument("--only", nargs="*", help="scenario ids")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--config", default=str(DEFAULT_CONFIG))
-    ap.add_argument("--model", default=None, help="default: session.model_id in the gateway config")
+    ap.add_argument("--model", default=None, help=f"default: {CLIENT_MODEL}")
     ap.add_argument("--timeout", type=float, default=240.0)
     ap.add_argument("--keep", action="store_true", help="keep the run folders")
     ap.add_argument("--out", default=str(ROOT / "logs" / "scoring"))
     args = ap.parse_args()
 
     base_cfg = Path(args.config).resolve()
-    model = args.model or load_settings(base_cfg).model_id
+    model = args.model or CLIENT_MODEL
     scenarios = [s for s in load_scenarios(args.set) if not args.only or s["id"] in args.only]
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)

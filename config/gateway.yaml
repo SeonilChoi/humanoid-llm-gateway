@@ -16,7 +16,7 @@ robot:
   stand_range_key: olaf.stand_command_range   # [[dz min, max], [roll ...], [pitch ...], [yaw ...]]  m, rad
 
 session:
-  model_id: claude-opus-5-5          # written to the audit log (the MCP server cannot see the model)
+  model_id: gemini-3.8-flash         # written to the audit log (the MCP server cannot see the model); match the client
 
 tasks:
   max_motion_time: 10.0      # s, longest moving task the LLM may start (interfaces.md ch.1)
