@@ -60,7 +60,7 @@ async def test_non_positive_duration_rejected(gw, dur):
 async def test_unknown_policy_rejected(gw):
     r = await gw.switch_policy("fly")
     assert r["result"] == "rejected"
-    r = await gw.switch_policy("estop")  # Claude never gets the hard stop
+    r = await gw.switch_policy("estop")  # the LLM never gets the hard stop
     assert r["result"] == "rejected"
 
 

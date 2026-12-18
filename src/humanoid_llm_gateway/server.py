@@ -1,6 +1,6 @@
 """MCP server (stdio) exposing the stage 1-3 tools (interfaces.md I1).
 
-Run by Claude Code / Claude Desktop as a stdio MCP server. The MCP port is never opened on a network (D04).
+Run by an MCP client as a stdio MCP server. The MCP port is never opened on a network (D04).
 """
 
 from __future__ import annotations

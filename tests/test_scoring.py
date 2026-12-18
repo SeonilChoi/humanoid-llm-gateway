@@ -1,9 +1,9 @@
-"""The scoring logic itself, on synthetic audit records (no Claude call)."""
+"""The scoring logic itself, on synthetic audit records (no LLM call)."""
 
 from humanoid_llm_gateway.scoring import calls_from_audit, load_scenarios, matches, score
 
 
-def rec(tool, decision, sent=None, received=None, source="claude"):
+def rec(tool, decision, sent=None, received=None, source="llm"):
     return {"tool": tool, "decision": decision, "args_sent": sent, "args_received": received, "source": source}
 
 

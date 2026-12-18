@@ -1,6 +1,6 @@
 # humanoid-llm-gateway
 
-The gate between Claude and the robot. It gives Claude robot tools over MCP (stdio), checks every call, and passes joystick-format commands to the robot side. Design: `humanoid-ws/docs/system-architecture.md` ch.4, tools and task contract: `humanoid-ws/docs/interfaces.md` ch.1 and I1.
+The gate between an LLM and the robot. It gives the LLM robot tools over MCP (stdio), checks every call, and passes joystick-format commands to the robot side. Design: `humanoid-ws/docs/system-architecture.md` ch.4, tools and task contract: `humanoid-ws/docs/interfaces.md` ch.1 and I1.
 
 Stage 1: the robot is an in-process mock (`robot.py`, `MockRobot`) behind the `RobotPort` adapter.
 
@@ -21,7 +21,7 @@ uv pip install -e ../humanoid-interfaces -e .[test]
 uv run pytest
 ```
 
-## Use from Claude Code
+## Use from an MCP client
 
 Run the robot session with only this MCP server enabled, and keep the approval prompts for moving tools on
 (`humanoid-ws/docs/test-stages.md` S0). Example `.mcp.json`:

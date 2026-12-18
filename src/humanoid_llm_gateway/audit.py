@@ -25,7 +25,7 @@ class AuditLog:
     def write(self, **entry: Any) -> dict[str, Any]:
         record = {
             "time": time.time(),
-            "source": "claude",
+            "source": "llm",
             "request_id": None,
             "task_id": None,
             "tool": None,

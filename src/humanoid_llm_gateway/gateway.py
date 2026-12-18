@@ -51,7 +51,7 @@ class Task:
     task_id: str
     tool: str
     request_id: str
-    source: TaskSource = TaskSource.CLAUDE
+    source: TaskSource = TaskSource.LLM
     start_seq: int = 0
     end: Optional[dict[str, Any]] = None
     done: asyncio.Event = field(default_factory=asyncio.Event)
@@ -193,7 +193,7 @@ class Gateway:
         elif task.end is not None:
             result = CancelResult.ALREADY_TERMINAL
         else:
-            self._cancel_task(task, "cancelled by Claude")
+            self._cancel_task(task, "cancelled by the LLM")
             result = CancelResult.ACCEPTED
         self._log("cancel", self._rid(), task_id, {"task_id": task_id}, None, result.value, "")
         return {"task_id": task_id, "cancel": result.value}

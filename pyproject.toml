@@ -1,7 +1,7 @@
 [project]
 name = "humanoid-llm-gateway"
 version = "0.1.0"
-description = "Gateway between Claude (MCP) and the humanoid robot"
+description = "Gateway between an LLM (MCP) and the humanoid robot"
 requires-python = ">=3.10"
 dependencies = [
     "humanoid-interfaces",

@@ -19,7 +19,7 @@ session:
   model_id: claude-opus-5-5          # written to the audit log (the MCP server cannot see the model)
 
 tasks:
-  max_motion_time: 10.0      # s, longest moving task Claude may start (interfaces.md ch.1)
+  max_motion_time: 10.0      # s, longest moving task the LLM may start (interfaces.md ch.1)
   max_wait: 20.0             # s, wait_for_task cap; keep below the client's tool-call timeout
   pose_hold_time: 10.0       # s, validity of a stand pose command
   motion_margin: 5.0         # s, extra time over max_motion_time before a moving task is cut (timeout)

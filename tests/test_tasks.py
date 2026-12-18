@@ -150,6 +150,6 @@ async def test_every_call_is_audited(gw):
     assert {"walk", "say", "stop", "wait_for_task", "cancel", "get_status"} <= {r["tool"] for r in recs}
     for r in recs:
         assert set(REQUIRED_FIELDS) <= set(r)
-        assert r["source"] == "claude" and r["model_id"] == gw.s.model_id
+        assert r["source"] == "llm" and r["model_id"] == gw.s.model_id
     decisions = {r["decision"] for r in recs}
     assert {"clipped", "rejected", "pass", "end"} <= decisions
