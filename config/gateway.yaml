@@ -11,7 +11,7 @@ robot:
     ack_timeout: 0.5
     switch_timeout: 3.0
     connect_timeout: 5.0
-  config_file: ../../humanoid-controller/config/robot/ARTI-H1/robot_olaf.yaml   # relative to this file
+  config_file: ../../humanoid-controller/config/arti_h1/robot_olaf.yaml   # relative to this file
   walk_range_key: olaf.walk_command_range     # [[vx min, max], [vy ...], [wz ...]]  m/s, m/s, rad/s
   stand_range_key: olaf.stand_command_range   # [[dz min, max], [roll ...], [pitch ...], [yaw ...]]  m, rad
 
