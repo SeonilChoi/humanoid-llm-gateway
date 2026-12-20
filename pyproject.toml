@@ -13,12 +13,14 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=8", "pytest-asyncio>=0.23"]
+scoring = ["humanoid-ui"]   # the chat loop that calls each LLM API
 
 [project.scripts]
 humanoid-llm-gateway = "humanoid_llm_gateway.server:main"
 
 [tool.uv.sources]
 humanoid-interfaces = { path = "../humanoid-interfaces", editable = true }
+humanoid-ui = { path = "../humanoid-ui", editable = true }
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

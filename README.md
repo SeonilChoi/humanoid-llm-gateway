@@ -39,6 +39,21 @@ Run the robot session with only this MCP server enabled, and keep the approval p
 
 MCP Inspector: `npx @modelcontextprotocol/inspector .venv/Scripts/python.exe -m humanoid_llm_gateway.server`
 
+## Scoring (stage 1 scenarios, per LLM API)
+
+Every candidate LLM is scored the same way, through its API with the same system prompt (D44). Gemini is the
+default; its free tier limits requests per minute and per day, so the runner pauses between scenarios, waits on a
+rate limit, and `--resume` goes on with a cut-off log.
+
+```
+uv pip install -e ../humanoid-ui                  # the chat loop that calls each LLM API
+python -m humanoid_llm_gateway.scoring --set dev                       # key in GEMINI_API_KEY
+python -m humanoid_llm_gateway.scoring --provider anthropic --set dev  # key in ANTHROPIC_API_KEY
+python -m humanoid_llm_gateway.scoring --set all --repeat 3 --resume logs/scoring/<file>.jsonl
+```
+
+Logs: `logs/scoring/<time>_<provider>_<set>.jsonl`, one line per scenario run (provider and model included).
+
 ## Robot over Zenoh (stage 2 on)
 
 Set `robot.kind: zenoh` in `config/gateway.yaml`. The gateway connects to `robot.link.connect`, sends

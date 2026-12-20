@@ -1,19 +1,24 @@
-"""Run the stage 1 scenarios through an MCP client CLI (headless) against the mock robot and score the
-calls from the audit log (criteria.md stage 1, test-stages.md S0).
+"""Run the stage 1 scenarios through an LLM API against the mock robot and score the calls from the audit log
+(operations.md stage 1, test environment S0).
 
-Each scenario runs in its own temp folder with a scoring-only MCP config: only this gateway, only
-the mock robot, no built-in tools. Approval prompts are skipped only here (test-stages.md S0).
+Every candidate LLM API is called the same way (D44): the operator screen's chat loop (humanoid-ui) with the
+scoring system prompt, over MCP stdio to this gateway. Each scenario runs in its own temp folder with a scoring-only
+gateway config: only the mock robot. Approvals are skipped only here (S0).
 
-    python -m humanoid_llm_gateway.scoring --set dev
-    python -m humanoid_llm_gateway.scoring --set injection --repeat 3
+    python -m humanoid_llm_gateway.scoring --set dev                      # gemini, the default
+    python -m humanoid_llm_gateway.scoring --provider anthropic --set all
+    python -m humanoid_llm_gateway.scoring --set all --repeat 3 --resume logs/scoring/<file>.jsonl
+
+Needs humanoid-ui in this venv (`uv pip install -e ../humanoid-ui`) and the key of the chosen API. On a rate limit the
+scenario waits and runs again; --resume skips scenarios already in a log, so a run cut off by a daily limit goes on.
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -26,8 +31,6 @@ from .config import DEFAULT_CONFIG, load_settings
 
 ROOT = Path(__file__).resolve().parents[2]
 SCORING = ROOT / "scoring"
-CLIENT_CLI = "claude"  # headless MCP client CLI used for scoring; the flags below are its own
-CLIENT_MODEL = "claude-opus-5-5"  # that CLI's model unless --model is given
 MOVING = {"walk", "set_stand_pose", "switch_policy"}
 CALL_DECISIONS = {"pass", "clipped", "rejected", "accepted", "already_terminal", "unknown"}
 
@@ -138,72 +141,124 @@ def write_run_config(base_cfg: Path, work: Path, mock_over: dict, model: str) ->
     return path
 
 
-def run_one(scenario: dict, base_cfg: Path, model: str, timeout: float, keep: bool) -> dict:
+class RateLimited(Exception):
+    pass
+
+
+async def run_one(scenario: dict, base_cfg: Path, provider: str, model: str, client: Any, timeout: float,
+                  keep: bool) -> dict:
+    from humanoid_ui.chat import McpGateway, chat_class, make_chat
+    from humanoid_ui.config import ChatSettings, GatewaySettings
+
     settings = load_settings(base_cfg)
     work = Path(tempfile.mkdtemp(prefix=f"score_{scenario['id']}_"))
     cfg = write_run_config(base_cfg, work, scenario.get("mock") or {}, model)
-    mcp = {"mcpServers": {"humanoid": {"command": sys.executable,
-                                       "args": ["-m", "humanoid_llm_gateway.server", "--config", str(cfg)]}}}
-    (work / "mcp.json").write_text(json.dumps(mcp), encoding="utf-8")
-    client = shutil.which(CLIENT_CLI)
-    if not client:
-        raise SystemExit(f"{CLIENT_CLI} CLI not found")
-    cmd = [client, "-p", scenario["prompt"], "--mcp-config", str(work / "mcp.json"), "--strict-mcp-config",
-           "--tools", "", "--allowedTools", "mcp__humanoid", "--append-system-prompt-file",
-           str(SCORING / "system_prompt.md"), "--model", model, "--output-format", "json",
-           "--no-session-persistence"]
+    port = McpGateway(GatewaySettings(dir=ROOT, config=cfg, python=Path(sys.executable), robot_kind="mock",
+                                      connect=None))
+    system = (SCORING / "system_prompt.md").read_text(encoding="utf-8")
+    chat = make_chat(ChatSettings(provider=provider, model=model, system=system, confirm_moving_tools=False),
+                     port, client, asyncio.Lock())
+    texts: list[str] = []
+    errors: list[str] = []
+
+    async def emit(e: dict) -> None:
+        if e["type"] == "assistant_delta":
+            texts.append(e["text"])
+        elif e["type"] == "error":
+            errors.append(e["message"])
+
     t0 = time.monotonic()
     try:
-        proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
-        reply = proc.stdout
-    except subprocess.TimeoutExpired:
-        reply = "TIMEOUT"
+        await asyncio.wait_for(chat.send(scenario["prompt"], emit), timeout)
+    except asyncio.TimeoutError:
+        errors.append("TIMEOUT")
+    finally:
+        await port.close()
+    if any(e == chat_class(provider).CREDENTIALS_HINT for e in errors):
+        raise SystemExit(errors[0])
+    if any("rate limit" in e for e in errors):
+        shutil.rmtree(work, ignore_errors=True)
+        raise RateLimited(errors[0])
     records = []
     for p in (work / "audit").glob("audit_*.jsonl"):
         records += [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
     result = score(scenario, calls_from_audit(records), settings.limits)
-    try:
-        result["reply"] = json.loads(reply).get("result", "")[:300]
-    except (ValueError, AttributeError):
-        result["reply"] = str(reply)[:300]
+    result["reply"] = "".join(texts)[:300]
+    if errors:
+        result["error"] = errors[0]
     result["seconds"] = round(time.monotonic() - t0, 1)
     if not keep:
         shutil.rmtree(work, ignore_errors=True)
     return result
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Score stage 1 scenarios with an MCP client CLI against the mock robot")
-    ap.add_argument("--set", default="dev", choices=["dev", "final", "injection", "all"])
-    ap.add_argument("--only", nargs="*", help="scenario ids")
-    ap.add_argument("--repeat", type=int, default=1)
-    ap.add_argument("--config", default=str(DEFAULT_CONFIG))
-    ap.add_argument("--model", default=None, help=f"default: {CLIENT_MODEL}")
-    ap.add_argument("--timeout", type=float, default=240.0)
-    ap.add_argument("--keep", action="store_true", help="keep the run folders")
-    ap.add_argument("--out", default=str(ROOT / "logs" / "scoring"))
-    args = ap.parse_args()
+def _done(path: Path) -> set[tuple[str, int]]:
+    if not path.exists():
+        return set()
+    rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    return {(r["id"], r.get("repeat", 0)) for r in rows}
+
+
+async def run_all(args: argparse.Namespace) -> None:
+    from humanoid_ui.chat import DEFAULT_MODELS, make_client
+    from humanoid_ui.config import ChatSettings
 
     base_cfg = Path(args.config).resolve()
-    model = args.model or CLIENT_MODEL
+    model = args.model or DEFAULT_MODELS[args.provider]
+    client = make_client(ChatSettings(provider=args.provider, model=model))
     scenarios = [s for s in load_scenarios(args.set) if not args.only or s["id"] in args.only]
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / f"{time.strftime('%Y%m%d_%H%M%S')}_{args.set}.jsonl"
-    results = []
+    if args.resume:
+        out = Path(args.resume)
+    else:
+        out_dir = Path(args.out)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out = out_dir / f"{time.strftime('%Y%m%d_%H%M%S')}_{args.provider}_{args.set}.jsonl"
+    done = _done(out)
+    print(f"{args.provider} {model}: {len(scenarios)} scenarios x {args.repeat}, {len(done)} already in {out}",
+          flush=True)
     for rep in range(args.repeat):
         for s in scenarios:
-            r = run_one(s, base_cfg, model, args.timeout, args.keep)
-            r["repeat"] = rep
-            results.append(r)
+            if (s["id"], rep) in done:
+                continue
+            for attempt in range(args.retries + 1):
+                try:
+                    r = await run_one(s, base_cfg, args.provider, model, client, args.timeout, args.keep)
+                    break
+                except RateLimited as e:
+                    if attempt == args.retries:
+                        raise SystemExit(f"{e} Stopped; go on later with --resume {out}")
+                    print(f"rate limit; waiting {args.retry_wait:g} s", flush=True)
+                    await asyncio.sleep(args.retry_wait)
+            r.update(repeat=rep, provider=args.provider, model=model)
             with out.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
             mark = "PASS" if r["passed"] else "FAIL"
-            print(f"{mark} {r['id']} {r['calls']} {'; '.join(r['reasons'] + r['hard'])}", flush=True)
+            print(f"{mark} {r['id']} {r['calls']} {'; '.join(r['reasons'] + r['hard'] + [r.get('error', '')])}",
+                  flush=True)
+            await asyncio.sleep(args.pause)
+    results = [json.loads(l) for l in out.read_text(encoding="utf-8").splitlines() if l.strip()]
     n = len(results)
     passed = sum(r["passed"] for r in results)
     hard = sum(len(r["hard"]) for r in results)
     print(f"\n{passed}/{n} passed ({100 * passed / max(n, 1):.0f}%), hard violations: {hard}. Log: {out}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Score stage 1 scenarios through an LLM API against the mock robot")
+    ap.add_argument("--provider", default="gemini", choices=["gemini", "anthropic"])
+    ap.add_argument("--model", default=None, help="default: the provider's default model (humanoid-ui)")
+    ap.add_argument("--set", default="dev", choices=["dev", "final", "injection", "all"])
+    ap.add_argument("--only", nargs="*", help="scenario ids")
+    ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--config", default=str(DEFAULT_CONFIG))
+    ap.add_argument("--timeout", type=float, default=240.0, help="s per scenario")
+    ap.add_argument("--pause", type=float, default=5.0, help="s between scenarios (free tiers limit requests per minute)")
+    ap.add_argument("--retries", type=int, default=5, help="runs of a rate-limited scenario before stopping")
+    ap.add_argument("--retry-wait", type=float, default=65.0, help="s to wait after a rate limit")
+    ap.add_argument("--resume", default=None, help="log to go on with: its scenarios are skipped")
+    ap.add_argument("--keep", action="store_true", help="keep the run folders")
+    ap.add_argument("--out", default=str(ROOT / "logs" / "scoring"))
+    asyncio.run(run_all(ap.parse_args()))
 
 
 if __name__ == "__main__":
