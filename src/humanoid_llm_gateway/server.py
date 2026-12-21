@@ -43,7 +43,7 @@ def build_server(settings: Settings, gateway: Gateway) -> tuple[MCPServer, str]:
         "walk": (
             "Walk with a velocity for a duration, then return to standing. Robot frame: vx forward m/s "
             f"{_fmt(lim.walk[0])}, vy left m/s {_fmt(lim.walk[1])}, wz turn left rad/s {_fmt(lim.walk[2])}, "
-            f"duration s (0, {settings.max_motion_time:g}]. Returns a task id."
+            f"duration s (0, {settings.max_motion_time:g}]. A velocity left out is 0; duration is required. Returns a task id."
         ),
         "set_stand_pose": (
             "Hold a standing trunk pose. dz height m "
@@ -65,7 +65,7 @@ def build_server(settings: Settings, gateway: Gateway) -> tuple[MCPServer, str]:
     }
 
     @mcp.tool(description=descs["walk"])
-    async def walk(vx: Num = None, vy: Num = 0.0, wz: Num = 0.0, duration: Num = None) -> dict:
+    async def walk(vx: Num = 0.0, vy: Num = 0.0, wz: Num = 0.0, duration: Num = None) -> dict:
         return await gateway.walk(vx, vy, wz, duration)
 
     @mcp.tool(description=descs["set_stand_pose"])

@@ -19,5 +19,9 @@ async def test_stdio_server_end_to_end():
             assert res["status"] == "started" and "vx" in res["clipped"]
             end = json.loads((await s.call_tool("wait_for_task", {"task_id": res["task_id"], "timeout": 5})).content[0].text)
             assert end["result"] == "succeeded"
+            turn = json.loads((await s.call_tool("walk", {"wz": 0.1, "duration": 0.2})).content[0].text)
+            assert turn["status"] == "started" and turn["sent"]["vx"] == 0   # a velocity left out is 0
+            none = json.loads((await s.call_tool("walk", {"vx": 0.1})).content[0].text)
+            assert none["result"] == "rejected" and "duration" in none["reason"]
             bad = json.loads((await s.call_tool("walk", {"vx": "fast"})).content[0].text)
             assert bad["result"] == "rejected" and bad["task_id"]
