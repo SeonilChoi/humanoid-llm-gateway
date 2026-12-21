@@ -90,8 +90,12 @@ class ZenohRobot:
         self._notify()
 
     def _notify(self) -> None:
-        if self._loop and self._changed:
-            self._loop.call_soon_threadsafe(self._changed.set)
+        loop = self._loop
+        if loop and self._changed and not loop.is_closed():
+            try:
+                loop.call_soon_threadsafe(self._changed.set)
+            except RuntimeError:
+                pass  # the loop closed between the check and the call (shutdown); a late status needs no wake-up
 
     # --- connection -------------------------------------------------------------
 
