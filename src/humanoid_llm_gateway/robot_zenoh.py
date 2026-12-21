@@ -67,6 +67,7 @@ class ZenohRobot:
         self.session = zenoh.open(_config(link.connect))
         self._pub_cmd = self.session.declare_publisher(ros2.KEY_JOY_COMMAND)
         self._pub_hb = self.session.declare_publisher(ros2.KEY_GATEWAY_HEARTBEAT)
+        self._pub_speech = self.session.declare_publisher(ros2.KEY_SPEECH)
         self._subs = [
             self.session.declare_subscriber(ros2.KEY_ROBOT_STATUS, self._on_status),
             self.session.declare_subscriber(ros2.KEY_POLICY_SWITCHED, self._on_switched),
@@ -150,7 +151,9 @@ class ZenohRobot:
         return self._status is not None and not self._stale()
 
     async def speak(self, text: str) -> None:
+        """Send the checked sentence to the robot's speaker. Nothing answers: with no speaker on the link it is lost."""
         self.spoken.append(text)
+        self._pub_speech.put(ros2.speech(text, len(self.spoken)).serialize())
 
     async def halt(self) -> None:
         self._ensure_loop()

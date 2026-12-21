@@ -11,7 +11,7 @@ import pytest
 sim = pytest.importorskip("humanoid_sim_link.server")
 from humanoid_sim_link.backend import KinematicBackend  # noqa: E402
 
-from humanoid_interfaces import Mode, StopLevel  # noqa: E402
+from humanoid_interfaces import Mode, StopLevel, ros2  # noqa: E402
 from humanoid_llm_gateway.audit import AuditLog  # noqa: E402
 from humanoid_llm_gateway.gateway import Gateway  # noqa: E402
 from humanoid_llm_gateway.robot_zenoh import LinkSettings, ZenohRobot  # noqa: E402
@@ -132,3 +132,24 @@ async def test_restarted_gateway_after_watchdog(settings, link, tmp_path):
         assert not server.arbiter.watchdog_tripped
     finally:
         second.close()
+
+
+async def test_say_reaches_a_speaker_on_the_link(zgw):
+    """A speaker is a client of the robot's link, like the speech program on the robot."""
+    import json
+
+    import zenoh
+
+    g, server, _ = zgw
+    cfg = {"mode": "client", "scouting": {"multicast": {"enabled": False}}, "connect": {"endpoints": [server.listen]}}
+    speaker = zenoh.open(zenoh.Config.from_json5(json.dumps(cfg)))
+    heard = []
+    sub = speaker.declare_subscriber(ros2.KEY_SPEECH, lambda s: heard.append(ros2.Speech.deserialize(s.payload.to_bytes())))
+    await asyncio.sleep(0.5)
+    r = await g.say("hello")
+    await asyncio.sleep(0.5)
+    sub.undeclare()
+    speaker.close()
+    assert r["result"] == "succeeded" and [m.text for m in heard] == ["hello"]
+    rejected = await g.say("x" * 1000)
+    assert rejected["result"] == "rejected" and len(heard) == 1

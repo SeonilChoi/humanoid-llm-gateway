@@ -71,6 +71,7 @@ python -m humanoid_llm_gateway.scoring --set all --repeat 3 --resume logs/scorin
 
 - 게이트웨이는 `robot.link.connect` 주소로 연결한다.
 - 조이스틱 형식 명령과 생존 신호(10 Hz)를 보내고, 로봇 상태를 보고 작업을 끝낸다.
+- `say`는 검사를 통과한 문장을 글로 보낸다(`humanoid/speech`). 소리는 로봇 쪽 말하기 프로그램(`humanoid-behavior`의 `humanoid-speech`)이 낸다. 그 프로그램이 없으면 소리가 나지 않는다.
 - 시뮬레이터와 실제 로봇은 주소만 다르다.
 
 물리 없는 시뮬레이션 로봇(humanoid-sim):
